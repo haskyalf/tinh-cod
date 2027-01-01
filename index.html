@@ -1,0 +1,43 @@
+<!doctype html><html lang="vi"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Tính COD miễn phí – Tiền hàng, phí ship và tiền cọc</title>
+<meta name="description" content="Tính tiền thu hộ COD và sao chép tin nhắn xác nhận đơn cho shop. Miễn phí, không cần đăng nhập.">
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 'Segoe UI',sans-serif;background:#f8f6ee;color:#173f38;margin:0}main{width:min(650px,94%);margin:32px auto}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(26px,6vw,38px);letter-spacing:-1.4px}h2{font-size:20px}small{display:block;color:#506762;margin:10px 0}section{padding:clamp(16px,4vw,30px);background:white;border:1px solid #d5ded6;border-radius:22px;margin:16px auto}input,button,textarea,a{font:inherit;border-radius:9px;padding:11px;border:1px solid #bccdc5;max-width:100%;width:100%;background:white;color:inherit}input{text-align:right;margin-top:4px}button,a{cursor:pointer;font-weight:600;border:0;background:#175d4d;color:white;text-decoration:none}button:hover,a:hover{background:#094739}button:disabled{opacity:.5;cursor:default}.light{background:#e2f2eb;color:#184638}.light:hover{background:#cfe5dc}label{font-size:14px;font-weight:600}input{font-size:16px;font-weight:400}.pair,.line{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:15px}.line{grid-template-columns:minmax(0,1fr) 90px 40px;align-items:end}.line button{height:47px}.total{padding:17px;background:#153f38;color:white;border-radius:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}output{font-size:24px;font-weight:bold}textarea{margin:12px 0 6px;resize:vertical;line-height:1.4}#msg{color:#873509}a{display:inline-block;width:auto}aside{padding:12px 4px}strong{letter-spacing:.05em;color:#a74418;font-size:13px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #ee9e69}
+</style>
+<main><strong>GÓI ĐƠN / MIỄN PHÍ</strong><h1>Tính tiền thu hộ COD</h1>
+<p>Nhập số tiền theo đồng, ví dụ 129000. Khi khách đã cọc, bạn chỉ cần thu phần còn lại.</p>
+<section><div id="rows"></div><div class="pair"><button class="light" id="add">+ Thêm món</button><button class="light" id="reset">Nhập lại</button></div>
+<div class="pair"><label>Phí giao (đ)<input inputmode="numeric" id="ship" placeholder="0" maxlength="11"></label><label>Đã cọc (đ)<input inputmode="numeric" id="deposit" placeholder="0" maxlength="11"></label></div>
+<div class="total"><span id="status">Thu khi giao</span><output aria-live="polite">0 ₫</output></div><small id="msg" role="status"></small>
+<label>Tin nhắn xác nhận đơn<textarea id="text" rows="5" readonly></textarea></label><button id="copy">Sao chép tin nhắn</button>
+<small>Chỉ tính trên máy này. Dữ liệu mất khi bạn tải lại trang. Kiểm tra số tiền trước khi gửi.</small></section>
+<aside><h2>Mỗi buổi live có nhiều đơn?</h2><p>Bản đầy đủ của Gói Đơn giúp shop tách bình luận, rà đơn trùng, in phiếu và xuất Excel. Trả một lần 49.000 ₫ cho một shop.</p><a href="https://goidon-hieu.pages.dev/#mua">Xem Gói Đơn</a></aside></main>
+<script>
+const el=id=>document.getElementById(id),rows=el('rows'),cash=n=>n.toLocaleString('vi-VN')+' ₫';
+function add(){
+ const d=document.createElement('div');d.className='line';d.innerHTML='<label>Đơn giá (đ)<input inputmode="numeric" placeholder="129000" maxlength="11"></label><label>Số lượng<input inputmode="numeric" value="1" maxlength="3"></label><button class="light" aria-label="Bỏ món">×</button>';
+ d.querySelector('button').onclick=()=>{d.remove();if(!rows.children.length)add();calc()};rows.append(d);el('add').disabled=rows.children.length>=30;calc()
+}
+function amount(s){if(!s)return 0;if(!/^(?:[0-9]+|[1-9][0-9]{0,2}(?:[.][0-9]{3})+)$/.test(s))return NaN;let n=Number(s.replaceAll('.',''));return n<=999999999?n:NaN}
+function summary(lines,ship,paid){
+ let goods=0,items=[];
+ for(const [p,q] of lines){
+  if(!Number.isInteger(p)||p<1||!Number.isInteger(q)||q<1||q>999)return null;
+  goods+=p*q;items.push(q+' × '+cash(p))
+ }
+ if(!Number.isInteger(paid)||!Number.isInteger(ship)||!items.length)return null;
+ const diff=goods+ship-paid;
+ return {diff,text:'Shop xác nhận đơn của bạn gồm '+items.join(', ')+'.\nTiền hàng '+cash(goods)+', phí giao '+cash(ship)+', đã cọc '+cash(paid)+'.\n'+(diff<0?'Shop cần hoàn lại '+cash(-diff)+'.':diff===0?'Bạn đã thanh toán đủ.':'Bạn thanh toán khi nhận hàng '+cash(diff)+'.')}
+}
+function calc(){
+ el('add').disabled=rows.children.length>=30;
+ let data=summary([...rows.children].map(d=>[...d.querySelectorAll('input')].map(i=>amount(i.value.trim()))),amount(el('ship').value.trim()),amount(el('deposit').value.trim()));
+ el('msg').textContent=data?'':'Nhập đơn giá và số lượng nguyên dương. Dùng số tiền tối đa 999.999.999 đ, không viết tắt “k”.';
+ el('status').textContent=data&&data.diff<0?'Cần hoàn khách':'Thu khi giao';
+ document.querySelector('output').textContent=data?cash(Math.abs(data.diff)):'—';
+ el('text').value=data?data.text:'';el('copy').disabled=!data;el('copy').textContent='Sao chép tin nhắn'
+}
+el('add').onclick=add;el('reset').onclick=()=>{rows.replaceChildren();el('ship').value=el('deposit').value='';add()};document.addEventListener('input',calc);
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('text').value);el('copy').textContent='Đã sao chép'}catch{el('text').select();el('msg').textContent='Chọn Sao chép hoặc nhấn Ctrl+C để sao chép phần đã chọn.'}};add()
+</script></html>
